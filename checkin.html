@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>员工签到</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+:root {
+  --bg: #f7f6f2;
+  --card: #ffffff;
+  --ink: #111110;
+  --muted: #a0998a;
+  --border: #e8e5de;
+  --green: #16a34a;
+  --green-bg: #dcfce7;
+  --red: #dc2626;
+  --red-bg: #fee2e2;
+  --amber: #d97706;
+}
+
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0 40px;
+}
+
+/* Top bar */
+.topbar {
+  width: 100%;
+  background: var(--ink);
+  color: #f7f6f2;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.topbar-title { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+.topbar-time { font-size: 20px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+
+/* Status pill */
+.status-pill {
+  margin: 20px auto 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 100px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pill-open   { background: var(--green-bg); color: var(--green); }
+.pill-late   { background: var(--red-bg);   color: var(--red); }
+.pill-closed { background: var(--border);   color: var(--muted); }
+.pill-dot { width:7px;height:7px;border-radius:50%;background:currentColor; }
+
+/* Main card */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  width: calc(100% - 32px);
+  max-width: 420px;
+  margin: 16px auto 0;
+  overflow: hidden;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+}
+
+.card-header {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.card-title { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.card-sub { font-size: 14px; color: var(--muted); }
+
+/* Name grid */
+.name-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 16px;
+}
+.name-btn {
+  padding: 12px 4px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  font-family: 'Outfit', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+  position: relative;
+  user-select: none;
+}
+.name-btn:active { transform: scale(0.95); }
+.name-btn.sel {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f7f6f2;
+}
+.name-btn.done {
+  background: var(--green-bg);
+  border-color: #86efac;
+  color: var(--green);
+  cursor: default;
+  font-size: 11px;
+}
+.name-btn.done::after {
+  content: '✓';
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Submit */
+.submit-wrap { padding: 0 16px 16px; }
+.submit-btn {
+  width: 100%;
+  padding: 16px;
+  background: var(--ink);
+  color: #f7f6f2;
+  border: none;
+  border-radius: 14px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.12s;
+  letter-spacing: 0.3px;
+}
+.submit-btn:active { transform: scale(0.98); opacity: 0.9; }
+.submit-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* Result screen */
+.result-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 40px 20px;
+  text-align: center;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.result-icon { font-size: 72px; margin-bottom: 20px; animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes pop { from{transform:scale(0)} to{transform:scale(1)} }
+.result-title { font-size: 28px; font-weight: 900; margin-bottom: 8px; letter-spacing: -0.5px; }
+.result-sub { font-size: 15px; color: var(--muted); margin-bottom: 32px; line-height: 1.5; }
+.result-time { font-size: 48px; font-weight: 800; letter-spacing: -1px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.result-badge {
+  display: inline-block;
+  padding: 6px 20px;
+  border-radius: 100px;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 32px;
+}
+.badge-ok   { background: var(--green-bg); color: var(--green); }
+.badge-late { background: var(--red-bg);   color: var(--red); }
+
+.back-btn {
+  padding: 14px 32px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  font-family: 'Outfit', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink);
+  transition: all 0.15s;
+}
+.back-btn:hover { border-color: var(--ink); }
+
+/* Closed screen */
+.closed-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 40px 20px;
+  text-align: center;
+}
+.closed-icon { font-size: 60px; margin-bottom: 16px; }
+.closed-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+.closed-sub { font-size: 14px; color: var(--muted); line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">📋 员工签到</div>
+  <div class="topbar-time" id="clock">--:--</div>
+</div>
+
+<!-- Status pill -->
+<div class="status-pill pill-open" id="status-pill">
+  <div class="pill-dot"></div>
+  <span id="status-text">签到开放中</span>
+</div>
+
+<!-- Main form -->
+<div id="main-form">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">选择你的名字</div>
+      <div class="card-sub" id="card-sub">点击你的名字，然后按确认签到</div>
+    </div>
+    <div class="name-grid" id="name-grid"></div>
+    <div class="submit-wrap">
+      <button class="submit-btn" id="submit-btn" onclick="doSignin()" disabled>请先选择名字</button>
+    </div>
+  </div>
+</div>
+
+<!-- Result screen -->
+<div class="result-screen" id="result-screen">
+  <div class="result-icon" id="result-icon">✅</div>
+  <div class="result-title" id="result-title">签到成功！</div>
+  <div class="result-time" id="result-time">09:01</div>
+  <div class="result-badge badge-ok" id="result-badge">准时</div>
+  <div class="result-sub" id="result-sub">记录已保存</div>
+  <button class="back-btn" onclick="goBack()">← 返回</button>
+</div>
+
+<!-- Closed screen -->
+<div class="closed-screen" id="closed-screen">
+  <div class="closed-icon">🔒</div>
+  <div class="closed-title">签到已关闭</div>
+  <div class="closed-sub">签到时间为 08:30 — 10:00<br>如有问题请联系管理员</div>
+</div>
+
+<script>
+// ── CONFIG ──
+const EMPLOYEES = [
+  'Alycia','Joey','Seto','Justin','Kevin',
+  'Eva','Lyra','Atlas','Bosco','Erica','Jayden',
+  'Wendy','Maggie'
+];
+const OPEN_H=8,  OPEN_M=30;
+const ONTIME_H=9, ONTIME_M=0;
+const CLOSE_H=10, CLOSE_M=0;
+
+// ── STATE ──
+let selected = null;
+let todayRec = {};
+let allRec = {};
+
+function dateKey(d) {
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function load() {
+  try { allRec = JSON.parse(localStorage.getItem('att_v3')||'{}'); } catch(e){ allRec={}; }
+  todayRec = allRec[dateKey(new Date())] || {};
+}
+function save() {
+  allRec[dateKey(new Date())] = todayRec;
+  localStorage.setItem('att_v3', JSON.stringify(allRec));
+}
+
+function getWindow() {
+  const now = new Date();
+  const m = now.getHours()*60 + now.getMinutes();
+  const open   = OPEN_H*60+OPEN_M;
+  const ontime = ONTIME_H*60+ONTIME_M;
+  const late1  = 9*60+15;
+  const close  = CLOSE_H*60+CLOSE_M;
+  if (m < open)   return 'before';
+  if (m < ontime) return 'ontime';
+  if (m < late1)  return 'late1';
+  if (m < close)  return 'late2';
+  return 'closed';
+}
+
+// ── CLOCK ──
+function tick() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('zh', {hour:'2-digit', minute:'2-digit'});
+
+  const w = getWindow();
+  const pill = document.getElementById('status-pill');
+  const txt  = document.getElementById('status-text');
+
+  if (w === 'ontime') {
+    pill.className = 'status-pill pill-open';
+    txt.textContent = '签到开放 — 准时';
+  } else if (w === 'late1') {
+    pill.className = 'status-pill pill-late';
+    txt.textContent = '迟到（9:15前）';
+  } else if (w === 'late2') {
+    pill.className = 'status-pill pill-late';
+    txt.textContent = '迟到（9:15后）';
+  } else if (w === 'before') {
+    pill.className = 'status-pill pill-closed';
+    txt.textContent = '08:30 开放签到';
+  } else {
+    pill.className = 'status-pill pill-closed';
+    txt.textContent = '签到已关闭';
+  }
+}
+
+// ── NAME GRID ──
+function buildGrid() {
+  const grid = document.getElementById('name-grid');
+  grid.innerHTML = '';
+  EMPLOYEES.forEach(name => {
+    const btn = document.createElement('button');
+    const rec = todayRec[name];
+    if (rec) {
+      btn.className = 'name-btn done';
+      btn.innerHTML = `<span>${name}</span>`;
+      btn.disabled = true;
+      btn.title = '已于 ' + rec.time + ' 签到';
+    } else {
+      btn.className = 'name-btn';
+      btn.textContent = name;
+      btn.onclick = () => selectName(name);
+    }
+    grid.appendChild(btn);
+  });
+}
+
+function selectName(name) {
+  if (todayRec[name]) return;
+  selected = name;
+  document.querySelectorAll('.name-btn:not(.done)').forEach(b => b.classList.remove('sel'));
+  document.querySelectorAll('.name-btn').forEach(b => {
+    if (b.textContent === name) b.classList.add('sel');
+  });
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = false;
+  btn.textContent = '确认签到 → ' + name;
+}
+
+// ── SIGN IN ──
+function doSignin() {
+  const w = getWindow();
+  if (w === 'before') return alert('签到于 08:30 开放');
+  if (w === 'closed') { showClosed(); return; }
+  if (!selected) return;
+  if (todayRec[selected]) return;
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('zh', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  let status;
+  if (w === 'ontime') status = 'present';
+  else if (w === 'late1') status = 'late1';
+  else status = 'late2';
+
+  todayRec[selected] = { time: timeStr, status, name: selected };
+  save();
+
+  // Show result
+  document.getElementById('main-form').style.display = 'none';
+  const rs = document.getElementById('result-screen');
+  rs.style.display = 'flex';
+  const isPresent = status === 'present';
+  const isLate1   = status === 'late1';
+  document.getElementById('result-icon').textContent  = isPresent ? '✅' : '⚠️';
+  document.getElementById('result-title').textContent = selected + '，签到成功！';
+  document.getElementById('result-time').textContent  = timeStr.substring(0,5);
+  const badge = document.getElementById('result-badge');
+  badge.textContent = isPresent ? '✓ 准时' : isLate1 ? '🟠 迟到 9:15前' : '🔴 迟到 9:15后';
+  badge.className   = 'result-badge ' + (isPresent ? 'badge-ok' : 'badge-late');
+  document.getElementById('result-sub').textContent = now.toLocaleDateString('zh', {year:'numeric', month:'long', day:'numeric'});
+}
+
+function goBack() {
+  selected = null;
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('main-form').style.display = 'block';
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = '请先选择名字';
+  buildGrid();
+}
+
+function showClosed() {
+  document.getElementById('main-form').style.display = 'none';
+  document.getElementById('closed-screen').style.display = 'flex';
+}
+
+// ── INIT ──
+window.onload = () => {
+  load();
+  buildGrid();
+  tick();
+  setInterval(tick, 1000);
+
+  const w = getWindow();
+  if (w === 'closed') showClosed();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考勤报表</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg: #f7f6f2;
+  --card: #ffffff;
+  --ink: #111110;
+  --muted: #a0998a;
+  --border: #e8e5de;
+  --green: #16a34a;
+  --green-bg: #dcfce7;
+  --red: #dc2626;
+  --red-bg: #fee2e2;
+  --amber: #d97706;
+  --amber-bg: #fef3c7;
+  --blue: #2563eb;
+  --blue-bg: #eff6ff;
+  --purple: #7c3aed;
+  --purple-bg: #f5f3ff;
+  --orange: #ea580c;
+  --orange-bg: #fff7ed;
+  --teal: #0d9488;
+  --teal-bg: #f0fdfa;
+  --pink: #db2777;
+  --pink-bg: #fdf2f8;
+}
+body { font-family:'Outfit',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; }
+
+/* NAV */
+nav {
+  background:var(--ink); padding:0 28px; height:56px;
+  display:flex; align-items:center; justify-content:space-between;
+  position:sticky; top:0; z-index:100;
+}
+.logo { color:#f7f6f2; font-size:16px; font-weight:800; }
+.logo span { color:#b8ff6e; }
+.nav-right { display:flex; align-items:center; gap:6px; }
+.nav-clock { font-family:'JetBrains Mono',monospace; font-size:13px; color:rgba(247,246,242,0.4); margin-right:14px; }
+.nav-tab {
+  padding:8px 15px; border-radius:8px; border:none;
+  font-family:'Outfit',sans-serif; font-size:13px; font-weight:700;
+  cursor:pointer; transition:all 0.15s; background:transparent; color:rgba(247,246,242,0.5);
+}
+.nav-tab:hover { color:#f7f6f2; background:rgba(255,255,255,0.08); }
+.nav-tab.active { background:#b8ff6e; color:var(--ink); }
+
+/* VIEWS */
+.view { display:none; max-width:1280px; margin:0 auto; padding:28px; }
+.view.active { display:block; animation:fadeIn 0.2s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+.sec-head { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:24px; gap:16px; flex-wrap:wrap; }
+.sec-title { font-size:24px; font-weight:900; letter-spacing:-0.5px; }
+.sec-sub { font-size:13px; color:var(--muted); margin-top:2px; }
+
+/* STATS */
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px; }
+.stat { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px 18px; }
+.stat-n { font-size:36px; font-weight:900; line-height:1; margin-bottom:4px; }
+.stat-l { font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); }
+.n-g{color:var(--green)} .n-r{color:var(--red)} .n-a{color:var(--amber)} .n-m{color:var(--muted)} .n-b{color:var(--blue)} .n-p{color:var(--purple)}
+
+/* TABLE CARD */
+.table-card { background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+.table-head { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); flex-wrap:wrap; gap:10px; }
+.table-label { font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); }
+
+.att-table { width:100%; border-collapse:collapse; }
+.att-table th { text-align:left; padding:10px 20px; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--border); }
+.att-table td { padding:11px 20px; font-size:14px; border-bottom:1px solid var(--border); }
+.att-table tr:last-child td { border-bottom:none; }
+.att-table tr:hover td { background:#faf9f6; }
+.att-name { font-weight:700; }
+.att-time { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted); }
+.att-note { font-size:12px; color:var(--muted); font-style:italic; }
+
+.badge { display:inline-flex; align-items:center; gap:5px; padding:4px 12px; border-radius:100px; font-size:12px; font-weight:700; }
+.b-p  { background:var(--green-bg);  color:var(--green); }
+.b-l  { background:var(--red-bg);    color:var(--red); }
+.b-l1 { background:#fff7ed;          color:#f97316; }
+.b-a  { background:var(--border);    color:var(--muted); }
+.b-sl { background:var(--blue-bg);   color:var(--blue); }
+.b-al { background:var(--purple-bg); color:var(--purple); }
+.b-el { background:var(--orange-bg); color:var(--orange); }
+.b-la { background:var(--teal-bg);   color:var(--teal); }
+.b-lb { background:var(--pink-bg);   color:var(--pink); }
+
+/* LEAVE BUTTON in table */
+.leave-btn {
+  padding:4px 10px; border-radius:6px; border:1px solid var(--border);
+  background:transparent; font-family:'Outfit',sans-serif; font-size:11px;
+  font-weight:700; cursor:pointer; color:var(--muted); transition:all 0.12s;
+}
+.leave-btn:hover { border-color:var(--blue); color:var(--blue); background:var(--blue-bg); }
+
+/* EXPORT BTN */
+.export-btn {
+  padding:9px 16px; border:1.5px solid var(--border); border-radius:9px;
+  background:transparent; font-family:'Outfit',sans-serif; font-size:13px; font-weight:700;
+  cursor:pointer; color:var(--ink); transition:all 0.15s;
+}
+.export-btn:hover { border-color:var(--ink); background:var(--ink); color:#f7f6f2; }
+
+/* ── MODAL ── */
+.modal-backdrop {
+  display:none; position:fixed; inset:0; background:rgba(17,17,16,0.5);
+  backdrop-filter:blur(4px); z-index:500; align-items:center; justify-content:center;
+}
+.modal-backdrop.open { display:flex; }
+.modal {
+  background:var(--card); border-radius:20px; padding:28px;
+  width:100%; max-width:440px; margin:20px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.15);
+  animation:popIn 0.2s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes popIn { from{transform:scale(0.9);opacity:0} to{transform:scale(1);opacity:1} }
+.modal-title { font-size:18px; font-weight:900; margin-bottom:4px; }
+.modal-sub { font-size:13px; color:var(--muted); margin-bottom:24px; }
+
+.field { margin-bottom:16px; }
+.field label { display:block; font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:7px; }
+.field select, .field input, .field textarea {
+  width:100%; padding:11px 14px; border:1.5px solid var(--border); border-radius:10px;
+  font-family:'Outfit',sans-serif; font-size:14px; color:var(--ink);
+  background:var(--bg); outline:none; transition:border-color 0.15s;
+}
+.field select:focus, .field input:focus, .field textarea:focus { border-color:var(--ink); }
+.field textarea { resize:vertical; min-height:80px; }
+
+.leave-type-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.type-btn {
+  padding:12px; border:2px solid var(--border); border-radius:10px;
+  background:var(--bg); font-family:'Outfit',sans-serif; font-size:13px; font-weight:700;
+  cursor:pointer; text-align:center; transition:all 0.12s; color:var(--ink);
+}
+.type-btn:hover { border-color:var(--muted); }
+.type-btn.sel-sl { background:var(--blue-bg); border-color:var(--blue); color:var(--blue); }
+.type-btn.sel-al { background:var(--purple-bg); border-color:var(--purple); color:var(--purple); }
+
+.modal-actions { display:flex; gap:10px; margin-top:8px; }
+.btn-confirm {
+  flex:1; padding:13px; border:none; border-radius:10px;
+  background:var(--ink); color:#f7f6f2;
+  font-family:'Outfit',sans-serif; font-size:14px; font-weight:800; cursor:pointer;
+  transition:opacity 0.15s;
+}
+.btn-confirm:hover { opacity:0.85; }
+.btn-cancel {
+  padding:13px 20px; border:1.5px solid var(--border); border-radius:10px;
+  background:transparent; font-family:'Outfit',sans-serif; font-size:14px; font-weight:700;
+  cursor:pointer; color:var(--muted); transition:all 0.15s;
+}
+.btn-cancel:hover { border-color:var(--ink); color:var(--ink); }
+
+/* ── MONTHLY ── */
+.month-nav { display:flex; align-items:center; gap:12px; }
+.mnav-btn { width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:var(--card); font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.12s; }
+.mnav-btn:hover { border-color:var(--ink); }
+.month-label { font-size:18px; font-weight:800; }
+.legend { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.leg { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--muted); font-weight:600; }
+.leg-dot { width:10px; height:10px; border-radius:3px; }
+.monthly-scroll { overflow-x:auto; margin-top:16px; }
+.monthly-tbl { border-collapse:collapse; min-width:100%; }
+.monthly-tbl th { font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); padding:8px 4px; text-align:center; border-bottom:2px solid var(--border); white-space:nowrap; }
+.monthly-tbl th.n-col { text-align:left; padding:8px 16px; position:sticky; left:0; background:var(--bg); z-index:2; min-width:100px; }
+.monthly-tbl td { padding:5px 2px; text-align:center; border-bottom:1px solid rgba(232,229,222,0.6); }
+.monthly-tbl td.n-col { text-align:left; padding:8px 16px; font-size:13px; font-weight:700; position:sticky; left:0; background:var(--card); z-index:1; }
+.monthly-tbl tr:hover td { background:#faf9f6; }
+.monthly-tbl tr:hover td.n-col { background:#faf9f6; }
+.cell { width:26px; height:26px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; }
+.c-p  { background:var(--green-bg);  color:var(--green); }
+.c-l  { background:var(--red-bg);    color:var(--red); }
+.c-l1 { background:#fff7ed;          color:#f97316; }
+.c-a  { background:var(--border);    color:var(--muted); opacity:0.45; }
+.c-sl { background:var(--blue-bg);   color:var(--blue); }
+.c-al { background:var(--purple-bg); color:var(--purple); }
+.c-el { background:var(--orange-bg); color:var(--orange); }
+.c-la { background:var(--teal-bg);   color:var(--teal); }
+.c-lb { background:var(--pink-bg);   color:var(--pink); }
+.c-wk { opacity:0.2; font-size:9px; }
+.sum-p  { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--green);  padding:5px 6px; }
+.sum-l  { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--red);    padding:5px 6px; }
+.sum-sl { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--blue);   padding:5px 6px; }
+.sum-al { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--purple); padding:5px 6px; }
+
+/* QR */
+.qr-view-grid { display:grid; grid-template-columns:340px 1fr; gap:24px; align-items:start; }
+.qr-card { background:var(--ink); border-radius:20px; padding:28px; color:#f7f6f2; }
+.qr-card-label { font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:rgba(247,246,242,0.4); margin-bottom:16px; }
+.qr-box { background:#fff; border-radius:14px; padding:14px; display:flex; align-items:center; justify-content:center; margin-bottom:20px; }
+.qr-url { font-family:'JetBrains Mono',monospace; font-size:11px; color:rgba(247,246,242,0.6); word-break:break-all; background:rgba(255,255,255,0.06); padding:10px 12px; border-radius:8px; margin-bottom:16px; line-height:1.5; }
+.qr-note { font-size:12px; color:rgba(247,246,242,0.5); background:rgba(184,255,110,0.08); border:1px solid rgba(184,255,110,0.2); border-radius:8px; padding:12px; line-height:1.6; margin-bottom:16px; }
+.qr-note strong { color:#b8ff6e; }
+.copy-btn { width:100%; padding:13px; border-radius:10px; border:none; background:#b8ff6e; color:var(--ink); font-family:'Outfit',sans-serif; font-size:14px; font-weight:800; cursor:pointer; }
+.copy-btn:hover { opacity:0.85; }
+.how-card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; }
+.how-title { font-size:14px; font-weight:800; margin-bottom:16px; }
+.step { display:flex; gap:14px; margin-bottom:16px; }
+.step:last-child { margin-bottom:0; }
+.step-num { width:30px; height:30px; border-radius:9px; background:var(--ink); color:#f7f6f2; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.step-text { font-size:14px; line-height:1.5; padding-top:3px; }
+.step-text span { color:var(--muted); font-size:12px; display:block; margin-top:1px; }
+
+@media(max-width:768px) {
+  .view { padding:16px; }
+  .stats { grid-template-columns:repeat(4,1fr); }
+  .qr-view-grid { grid-template-columns:1fr; }
+  nav { padding:0 14px; }
+  .nav-clock { display:none; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">attend<span>●</span></div>
+  <div class="nav-right">
+    <div class="nav-clock" id="nav-clock">--:--:--</div>
+    <button class="nav-tab active" onclick="switchView('today',this)">今日</button>
+    <button class="nav-tab" onclick="switchView('monthly',this)">月报表</button>
+    <button class="nav-tab" onclick="switchView('qr',this)">QR Code</button>
+  </div>
+</nav>
+
+<!-- ══ TODAY ══ -->
+<div class="view active" id="view-today">
+  <div class="sec-head">
+    <div>
+      <div class="sec-title">今日出勤</div>
+      <div class="sec-sub" id="today-date-label"></div>
+    </div>
+    <button class="export-btn" onclick="exportToday()">↓ 导出今日 CSV</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-n n-g" id="s-p">0</div><div class="stat-l">准时</div></div>
+    <div class="stat"><div class="stat-n n-r" id="s-l1">0</div><div class="stat-l">迟到 9:15前</div></div>
+    <div class="stat"><div class="stat-n n-r" id="s-l2">0</div><div class="stat-l">迟到 9:15后</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--teal)" id="s-la">0</div><div class="stat-l">Leave A</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--pink)" id="s-lb">0</div><div class="stat-l">Leave B</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--orange)" id="s-el">0</div><div class="stat-l">Emergency</div></div>
+    <div class="stat"><div class="stat-n n-b" id="s-sl">0</div><div class="stat-l">Sick Leave</div></div>
+    <div class="stat"><div class="stat-n n-m" id="s-a">13</div><div class="stat-l">未签到</div></div>
+  </div>
+  <div class="table-card">
+    <div class="table-head">
+      <span class="table-label">出勤名单</span>
+      <button class="leave-btn" style="padding:7px 14px;font-size:13px" onclick="openLeaveModal()">＋ 记录请假</button>
+    </div>
+    <table class="att-table">
+      <thead><tr>
+        <th>员工</th><th>签到时间</th><th>状态</th><th>备注</th><th>操作</th>
+      </tr></thead>
+      <tbody id="today-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ MONTHLY ══ -->
+<div class="view" id="view-monthly">
+  <div class="sec-head">
+    <div class="month-nav">
+      <button class="mnav-btn" onclick="changeMonth(-1)">‹</button>
+      <div class="month-label" id="month-label"></div>
+      <button class="mnav-btn" onclick="changeMonth(1)">›</button>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="legend">
+        <div class="leg"><div class="leg-dot" style="background:var(--green)"></div>准时</div>
+        <div class="leg"><div class="leg-dot" style="background:#f97316"></div>迟到 9:15前</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--red)"></div>迟到 9:15后</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--teal)"></div>Leave A</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--pink)"></div>Leave B</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--orange)"></div>Emergency</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--blue)"></div>Sick Leave</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--border)"></div>缺席</div>
+      </div>
+      <button class="export-btn" onclick="exportMonth()">↓ 导出月报</button>
+    </div>
+  </div>
+  <div class="table-card">
+    <div class="monthly-scroll">
+      <table class="monthly-tbl" id="monthly-tbl"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ QR ══ -->
+<div class="view" id="view-qr">
+  <div class="sec-head">
+    <div>
+      <div class="sec-title">签到 QR Code</div>
+      <div class="sec-sub">固定不变，打印贴在办公室，员工每天扫码签到</div>
+    </div>
+  </div>
+  <div class="qr-view-grid">
+    <div class="qr-card">
+      <div class="qr-card-label">固定 QR Code</div>
+      <div class="qr-box"><div id="qrcode"></div></div>
+      <div class="qr-url" id="qr-url-display">—</div>
+      <div class="qr-note"><strong>📌 固定不变</strong><br>可以打印贴在办公室入口，员工每天扫同一个码签到。</div>
+      <button class="copy-btn" onclick="copyURL()">📋 复制签到连结</button>
+    </div>
+    <div class="how-card">
+      <div class="how-title">使用方法</div>
+      <div class="step"><div class="step-num">1</div><div class="step-text"><strong>打印 QR Code</strong><span>贴在办公室入口或茶水间显眼处</span></div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-text"><strong>员工每天扫码</strong><span>手机扫描后自动打开签到页面</span></div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-text"><strong>选名字 → 确认</strong><span>点击自己的名字，按确认签到，完成！</span></div></div>
+      <div class="step"><div class="step-num">4</div><div class="step-text"><strong>记录病假／请假</strong><span>在「今日」页面点「记录请假」，选员工和类型</span></div></div>
+      <div class="step"><div class="step-num" style="background:var(--green)">!</div><div class="step-text"><strong>签到时间：08:30 — 10:00</strong><span>09:00 前 = 准时 ✓ &nbsp; 09:00–10:00 = 迟到 !</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LEAVE MODAL ══ -->
+<div class="modal-backdrop" id="leave-modal">
+  <div class="modal">
+    <div class="modal-title">记录 / 修改状态</div>
+    <div class="modal-sub" id="modal-sub-text">由管理员操作，可修改任何状态</div>
+
+    <div class="field">
+      <label>员工</label>
+      <select id="leave-name">
+        <option value="">— 选择员工 —</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>状态</label>
+      <div class="leave-type-grid" style="grid-template-columns:1fr 1fr">
+        <button class="type-btn" id="btn-present" onclick="selectType('present')">✓ 准时</button>
+        <button class="type-btn" id="btn-late1"   onclick="selectType('late1')">🟠 迟到 9:15前</button>
+        <button class="type-btn" id="btn-late2"   onclick="selectType('late2')">🔴 迟到 9:15后</button>
+        <button class="type-btn" id="btn-la"      onclick="selectType('leaveA')">🅰 Leave A</button>
+        <button class="type-btn" id="btn-lb"      onclick="selectType('leaveB')">🅱 Leave B</button>
+        <button class="type-btn" id="btn-el"      onclick="selectType('emergency')">🚨 Emergency Leave</button>
+        <button class="type-btn" id="btn-sl"      onclick="selectType('sick')">🤒 Sick Leave</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>日期</label>
+      <input type="date" id="leave-date">
+    </div>
+
+    <div class="field">
+      <label>备注（可选）</label>
+      <textarea id="leave-note" placeholder="例如：原因、备注…"></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeLeaveModal()">取消</button>
+      <button class="btn-confirm" onclick="submitLeave()">确认</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMPLOYEES = [
+  'Alycia','Joey','Seto','Justin','Kevin',
+  'Eva','Lyra','Atlas','Bosco','Erica','Jayden',
+  'Wendy','Maggie'
+];
+const CHECKIN_URL = location.href.replace('admin-report.html','checkin.html').replace('admin.html','checkin.html');
+
+let allRec = {};
+let viewMonth = new Date();
+let leaveType = '';
+
+function dateKey(d) {
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function isWknd(d){ const day=d.getDay(); return day===0||day===6; }
+
+function load(){
+  try{ allRec=JSON.parse(localStorage.getItem('att_v3')||'{}'); }catch(e){ allRec={}; }
+}
+function save(){
+  localStorage.setItem('att_v3', JSON.stringify(allRec));
+}
+
+// ── TODAY ──
+const STATUS_MAP = {
+  present:   { bc:'b-p',  bt:'✓ 准时',            cell:'c-p',  short:'✓', label:'准时' },
+  late1:     { bc:'b-l1', bt:'🟠 迟到 9:15前',     cell:'c-l1', short:'L1', label:'迟到 9:15前' },
+  late2:     { bc:'b-l',  bt:'🔴 迟到 9:15后',     cell:'c-l',  short:'L2', label:'迟到 9:15后' },
+  leaveA:    { bc:'b-la', bt:'🅰 Leave A',          cell:'c-la', short:'A',  label:'Leave A' },
+  leaveB:    { bc:'b-lb', bt:'🅱 Leave B',          cell:'c-lb', short:'B',  label:'Leave B' },
+  emergency: { bc:'b-el', bt:'🚨 Emergency Leave',  cell:'c-el', short:'E',  label:'Emergency Leave' },
+  sick:      { bc:'b-sl', bt:'🤒 Sick Leave',       cell:'c-sl', short:'S',  label:'Sick Leave' },
+};
+
+function renderToday(){
+  const today = dateKey(new Date());
+  const rec = allRec[today]||{};
+  document.getElementById('today-date-label').textContent =
+    new Date().toLocaleDateString('zh',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+
+  const vals = Object.values(rec);
+  document.getElementById('s-p').textContent  = vals.filter(r=>r.status==='present').length;
+  document.getElementById('s-l1').textContent = vals.filter(r=>r.status==='late1').length;
+  document.getElementById('s-l2').textContent = vals.filter(r=>r.status==='late2').length;
+  document.getElementById('s-la').textContent = vals.filter(r=>r.status==='leaveA').length;
+  document.getElementById('s-lb').textContent = vals.filter(r=>r.status==='leaveB').length;
+  document.getElementById('s-el').textContent = vals.filter(r=>r.status==='emergency').length;
+  document.getElementById('s-sl').textContent = vals.filter(r=>r.status==='sick').length;
+  document.getElementById('s-a').textContent  = EMPLOYEES.length - vals.length;
+
+  const tbody = document.getElementById('today-tbody');
+  tbody.innerHTML='';
+  EMPLOYEES.forEach(name=>{
+    const r = rec[name];
+    const tr = document.createElement('tr');
+    let bc,bt,timeStr,noteStr='';
+    if(!r){
+      bc='b-a'; bt='— 未签到'; timeStr='—';
+    } else {
+      const s = STATUS_MAP[r.status]||{bc:'b-a',bt:r.status};
+      bc=s.bc; bt=s.bt; timeStr=r.time||'—'; noteStr=r.note||'';
+    }
+    tr.innerHTML=`
+      <td class="att-name">${name}</td>
+      <td class="att-time">${timeStr}</td>
+      <td><span class="badge ${bc}">${bt}</span></td>
+      <td class="att-note">${noteStr}</td>
+      <td><button class="leave-btn" onclick="openLeaveModalFor('${name}')">✏️ 修改</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── MONTHLY ──
+function renderMonthly(){
+  const y=viewMonth.getFullYear(), mo=viewMonth.getMonth();
+  document.getElementById('month-label').textContent=y+'年'+(mo+1)+'月';
+  const days=new Date(y,mo+1,0).getDate();
+  const todayStr=dateKey(new Date());
+  const dayNames=['日','一','二','三','四','五','六'];
+
+  let html='<thead><tr><th class="n-col">员工</th>';
+  for(let d=1;d<=days;d++){
+    const dt=new Date(y,mo,d), wk=isWknd(dt);
+    html+=`<th style="${wk?'opacity:0.3':''}"><div>${d}</div><div style="font-weight:400;font-size:9px">${dayNames[dt.getDay()]}</div></th>`;
+  }
+  html+='<th title="准时">✓</th><th title="迟到">!</th><th title="Emergency">🚨</th><th title="Leave">假</th><th title="Leave A">A</th><th title="Leave B">B</th></tr></thead><tbody>';
+
+  EMPLOYEES.forEach(name=>{
+    let p=0,l=0,el=0,sl=0,la=0,lb=0;
+    html+=`<tr><td class="n-col">${name}</td>`;
+    for(let d=1;d<=days;d++){
+      const dt=new Date(y,mo,d), key=dateKey(dt);
+      const r=allRec[key]?.[name];
+      const future=key>todayStr, wk=isWknd(dt);
+      if(wk){ html+=`<td><span class="cell c-wk">休</span></td>`; }
+      else if(future){ html+=`<td></td>`; }
+      else if(r){
+        const s=STATUS_MAP[r.status];
+        if(s){
+          if(r.status==='present')p++;
+          else if(r.status==='late')l++;
+          else if(r.status==='emergency')el++;
+          else if(r.status==='sick')sl++;
+          else if(r.status==='leaveA')la++;
+          else if(r.status==='leaveB')lb++;
+          html+=`<td title="${r.time||r.note||s.label}"><span class="cell ${s.cell}">${s.short}</span></td>`;
+        }
+      } else {
+        html+=`<td><span class="cell c-a">—</span></td>`;
+      }
+    }
+    html+=`<td class="sum-p">${p}</td><td class="sum-l">${l}</td><td class="sum-sl">${el}</td><td class="sum-al">${sl}</td><td class="sum-sl">${la}</td><td class="sum-al">${lb}</td></tr>`;
+  });
+  html+='</tbody>';
+  document.getElementById('monthly-tbl').innerHTML=html;
+}
+
+function changeMonth(delta){
+  viewMonth=new Date(viewMonth.getFullYear(),viewMonth.getMonth()+delta,1);
+  renderMonthly();
+}
+
+// ── LEAVE MODAL ──
+function openLeaveModal(){
+  leaveType='';
+  ['btn-present','btn-late1','btn-late2','btn-la','btn-lb','btn-el','btn-sl'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.className='type-btn';
+  });
+  document.getElementById('leave-date').value=dateKey(new Date());
+  document.getElementById('leave-note').value='';
+  const sel=document.getElementById('leave-name');
+  sel.innerHTML='<option value="">— 选择员工 —</option>';
+  EMPLOYEES.forEach(n=>{ sel.innerHTML+=`<option value="${n}">${n}</option>`; });
+  document.getElementById('leave-modal').classList.add('open');
+}
+
+function openLeaveModalFor(name){
+  openLeaveModal();
+  document.getElementById('leave-name').value=name;
+  // Pre-fill current status if exists
+  const today=dateKey(new Date());
+  const rec=allRec[today]?.[name];
+  if(rec){ selectType(rec.status); document.getElementById('leave-note').value=rec.note||''; }
+}
+
+function closeLeaveModal(){ document.getElementById('leave-modal').classList.remove('open'); }
+
+function selectType(t){
+  leaveType=t;
+  const map={present:'btn-present',late1:'btn-late1',late2:'btn-late2',leaveA:'btn-la',leaveB:'btn-lb',emergency:'btn-el',sick:'btn-sl'};
+  ['btn-present','btn-late1','btn-late2','btn-la','btn-lb','btn-el','btn-sl'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.className='type-btn';
+  });
+  const activeId=map[t];
+  if(activeId){
+    const el=document.getElementById(activeId);
+    if(el){ el.className='type-btn sel-sl'; el.dataset.selected='true'; }
+  }
+}
+
+function getSelectedType(){
+  // Read directly from UI — more reliable than global variable
+  const btns=['btn-present','btn-late1','btn-late2','btn-la','btn-lb','btn-el','btn-sl'];
+  const typeMap={'btn-present':'present','btn-late1':'late1','btn-late2':'late2','btn-la':'leaveA','btn-lb':'leaveB','btn-el':'emergency','btn-sl':'sick'};
+  for(const id of btns){
+    const el=document.getElementById(id);
+    if(el && el.classList.contains('sel-sl')) return typeMap[id];
+  }
+  return leaveType||''; // fallback
+}
+
+function submitLeave(){
+  const name=document.getElementById('leave-name').value;
+  const date=document.getElementById('leave-date').value;
+  const note=document.getElementById('leave-note').value.trim();
+  const type=getSelectedType();
+  if(!name) return alert('请选择员工');
+  if(!type) return alert('请先选择状态类型');
+  if(!date) return alert('请选择日期');
+  if(!allRec[date]) allRec[date]={};
+  const existing=allRec[date][name];
+  const keepTime = ['present','late1','late2'].includes(type) && existing?.time;
+  allRec[date][name]={ status:type, note, by:'admin', ...(keepTime?{time:existing.time}:{}) };
+  save();
+  closeLeaveModal();
+  renderToday();
+  renderMonthly();
+}
+
+// ── QR ──
+function renderQR(){
+  const el=document.getElementById('qrcode'); el.innerHTML='';
+  document.getElementById('qr-url-display').textContent=CHECKIN_URL;
+  new QRCode(el,{text:CHECKIN_URL,width:230,height:230,colorDark:'#111110',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+}
+function copyURL(){ navigator.clipboard.writeText(CHECKIN_URL).then(()=>alert('连结已复制！')); }
+
+// ── EXPORT ──
+function exportToday(){
+  const today=dateKey(new Date()), rec=allRec[today]||{};
+  let csv='\uFEFF员工,签到时间,状态,备注\n';
+  EMPLOYEES.forEach(n=>{
+    const r=rec[n];
+    const status=r?(STATUS_MAP[r.status]?.label||r.status):'缺席';
+    csv+=`${n},${r?.time||''},${status},${r?.note||''}\n`;
+  });
+  dl(csv,'出勤_'+today+'.csv');
+}
+
+function exportMonth(){
+  const y=viewMonth.getFullYear(),mo=viewMonth.getMonth();
+  const days=new Date(y,mo+1,0).getDate();
+  let csv='\uFEFF员工';
+  for(let d=1;d<=days;d++) csv+=','+(mo+1)+'/'+d;
+  csv+=',准时,迟到,Emergency,Leave,Leave A,Leave B\n';
+  EMPLOYEES.forEach(n=>{
+    let row=n,p=0,l=0,el=0,sl=0,la=0,lb=0;
+    for(let d=1;d<=days;d++){
+      const dt=new Date(y,mo,d),key=dateKey(dt),r=allRec[key]?.[n];
+      if(isWknd(dt)){ row+=',休'; }
+      else if(r){
+        const s=STATUS_MAP[r.status];
+        row+=','+(s?.short||'?');
+        if(r.status==='present')p++; else if(r.status==='late')l++;
+        else if(r.status==='emergency')el++; else if(r.status==='sick')sl++;
+        else if(r.status==='leaveA')la++; else if(r.status==='leaveB')lb++;
+      } else row+=',—';
+    }
+    csv+=row+','+p+','+l+','+el+','+sl+','+la+','+lb+'\n';
+  });
+  dl(csv,'月报_'+y+'年'+(mo+1)+'月.csv');
+}
+
+function dl(content,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8;'}));
+  a.download=name; a.click();
+}
+
+// ── SWITCH ──
+function switchView(v,btn){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(v==='monthly') renderMonthly();
+  if(v==='today') renderToday();
+}
+
+// ── CLOCK ──
+function tick(){
+  document.getElementById('nav-clock').textContent=
+    new Date().toLocaleTimeString('zh',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+// ── INIT ──
+window.onload=()=>{
+  load();
+  renderToday(); renderMonthly(); renderQR();
+  tick(); setInterval(tick,1000);
+  setInterval(()=>{ load(); renderToday(); },10000);
+  seedDemo();
+};
+
+function seedDemo(){
+  const now=new Date(),y=now.getFullYear(),mo=now.getMonth();
+  for(let d=1;d<now.getDate();d++){
+    const dt=new Date(y,mo,d); if(isWknd(dt)) continue;
+    const key=dateKey(dt);
+    if(!allRec[key]) allRec[key]={};
+    EMPLOYEES.forEach(n=>{
+      if(!allRec[key][n]){
+        const r=Math.random();
+        if(r<0.72)      allRec[key][n]={time:'08:5'+Math.floor(Math.random()*9)+':'+String(Math.floor(Math.random()*59)).padStart(2,'0'),status:'present'};
+        else if(r<0.85) allRec[key][n]={time:'09:'+String(5+Math.floor(Math.random()*24)).padStart(2,'0')+':00',status:'late'};
+        else if(r<0.89) allRec[key][n]={status:'emergency',note:'Emergency',by:'admin'};
+        else if(r<0.93) allRec[key][n]={status:'sick',note:'Leave',by:'admin'};
+        else if(r<0.96) allRec[key][n]={status:'leaveA',note:'Leave A',by:'admin'};
+        else if(r<0.99) allRec[key][n]={status:'leaveB',note:'Leave B',by:'admin'};
+      }
+    });
+  }
+  save();
+  renderToday(); renderMonthly();
+}
+</script>
+</body>
+</html>
